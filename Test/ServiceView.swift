@@ -30,7 +30,7 @@ protocol ServiceProvider {
 // MARK: - Mock (готов; имитирует сеть)
 
 enum DemoError: Error { case network }
-
+  
 final class MockServiceProvider: ServiceProvider {
     var delay: UInt64 = 1_000_000_000          // 1 сек
     var result: Result<[Service], Error> = .success([
@@ -40,8 +40,7 @@ final class MockServiceProvider: ServiceProvider {
     ])
 
     func fetchServices() async throws -> [Service] {
-        try await Task.sleep(nanoseconds: delay)
-        return try result.get()
+         return try result.get()
     }
 }
 
@@ -51,6 +50,7 @@ final class MockServiceProvider: ServiceProvider {
 final class ServicesViewModel: ObservableObject {
     @Published var services: [Service] = []
     @Published var isLoading = false
+    @Published var errorMess: String?
     // TODO: а где состояние ошибки?
 
     private let provider: ServiceProvider
@@ -62,6 +62,19 @@ final class ServicesViewModel: ObservableObject {
     func load() async {
         // TODO: загрузи услуги через provider.fetchServices()
         //       управляй isLoading, обработай ошибку, подумай про пустой список.
+        
+        isLoading = true
+        errorMess = nil 
+        
+        defer{
+            isLoading = false
+        }
+        
+        do{
+            services = try await provider.fetchServices()
+        }catch{
+            errorMess = "ERROR!!!"
+        }
     }
 }
 
@@ -70,11 +83,33 @@ final class ServicesViewModel: ObservableObject {
 struct ServicesView: View {
     @StateObject var viewModel: ServicesViewModel
 
-    var body: some View {
-        // TODO: покажи список услуг (title + price).
-        //       Состояния: загрузка / ошибка / пусто / данные.
-        Text("TODO")
-            .task { await viewModel.load() }
+    var body: some View{
+        Group{
+            if viewModel.isLoading{
+                ProgressView()
+            }else if let error = viewModel.errorMess{
+                Text(error)
+                
+            }else if viewModel.services.isEmpty{
+                Text("empty!!!")
+            }else{
+                                
+                List(viewModel.services){ service in
+                    HStack{
+                        Text(service.title)
+                        
+                        Spacer()
+                        
+                        Text(
+                            service.price == 0 ? "free" : "\(service.price)"
+                        )
+                    }
+                    
+                }
+            }
+        }.task{
+            await viewModel.load()
+        }
     }
 }
 
@@ -85,3 +120,6 @@ struct ServicesView_Previews: PreviewProvider {
         ServicesView(viewModel: ServicesViewModel(provider: MockServiceProvider()))
     }
 }
+
+
+
