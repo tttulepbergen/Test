@@ -50,8 +50,7 @@ final class MockServiceProvider: ServiceProvider {
 final class ServicesViewModel: ObservableObject {
     @Published var services: [Service] = []
     @Published var isLoading = false
-    @Published var errorMess: String?
-    // TODO: а где состояние ошибки?
+    @Published var errorMessage: String?
 
     private let provider: ServiceProvider
 
@@ -60,20 +59,18 @@ final class ServicesViewModel: ObservableObject {
     }
 
     func load() async {
-        // TODO: загрузи услуги через provider.fetchServices()
-        //       управляй isLoading, обработай ошибку, подумай про пустой список.
-        
         isLoading = true
-        errorMess = nil 
-        
-        defer{
+        errorMessage = nil
+
+        defer {
             isLoading = false
         }
-        
-        do{
+
+        do {
             services = try await provider.fetchServices()
-        }catch{
-            errorMess = "ERROR!!!"
+        } catch {
+            services = []
+            errorMessage = "Не удалось загрузить услуги. Попробуйте позже."
         }
     }
 }
@@ -83,31 +80,35 @@ final class ServicesViewModel: ObservableObject {
 struct ServicesView: View {
     @StateObject var viewModel: ServicesViewModel
 
-    var body: some View{
-        Group{
-            if viewModel.isLoading{
-                ProgressView()
-            }else if let error = viewModel.errorMess{
-                Text(error)
-                
-            }else if viewModel.services.isEmpty{
-                Text("empty!!!")
-            }else{
-                                
-                List(viewModel.services){ service in
-                    HStack{
-                        Text(service.title)
-                        
-                        Spacer()
-                        
-                        Text(
-                            service.price == 0 ? "free" : "\(service.price)"
-                        )
+    var body: some View {
+        NavigationView {
+            Group {
+                if viewModel.isLoading {
+                    ProgressView("Загрузка услуг...")
+                } else if let error = viewModel.errorMessage {
+                    Text(error)
+                        .foregroundColor(.secondary)
+                        .multilineTextAlignment(.center)
+                        .padding()
+                } else if viewModel.services.isEmpty {
+                    Text("Услуги пока недоступны")
+                        .foregroundColor(.secondary)
+                } else {
+                    List(viewModel.services) { service in
+                        HStack {
+                            Text(service.title)
+
+                            Spacer()
+
+                            Text(service.price == 0 ? "Бесплатно" : "\(service.price) ₸")
+                                .foregroundColor(.secondary)
+                        }
                     }
-                    
                 }
             }
-        }.task{
+            .navigationTitle("Услуги")
+        }
+        .task {
             await viewModel.load()
         }
     }
@@ -120,6 +121,4 @@ struct ServicesView_Previews: PreviewProvider {
         ServicesView(viewModel: ServicesViewModel(provider: MockServiceProvider()))
     }
 }
-
-
 
